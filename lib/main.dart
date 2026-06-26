@@ -16,10 +16,11 @@ void main() async {
   await Hive.initFlutter();
   final userBox = await Hive.openBox('user_box');
 
-  // Check for existing login
   final String? savedUuid = userBox.get('uuid');
   final String? savedUsername = userBox.get('username');
   final bool isLoggedIn = savedUuid != null && savedUsername != null;
+
+  await Hive.openBox('contacts_box');
 
   runApp(
     MyApp(

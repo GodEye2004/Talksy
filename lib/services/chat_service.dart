@@ -48,43 +48,28 @@ class ChatService extends ChangeNotifier {
   Future<Room> getOrCreateRoom({
     required String contactExternalId,
     required String contactDisplayName,
-    required String roomExternalId, // e.g., 'user1-user2'
+    required String roomExternalId, // 'user1-user2'
   }) async {
     final room = await client.findOrCreateRoom(
       externalId: roomExternalId,
       type: RoomType.direct,
       participants: [
         {
-          'externalUserId': client.config.userId,
-          'displayName': client.config.userInfo?['displayName'] ?? 'Me',
+          // این شناسه خودمه
+          'externalUserId': client
+              .config
+              .userId, // شناسه منحصر به فرد کاربر که توی سیستم لاگ این میکنه
+          'displayName':
+              client.config.userInfo?['displayName'] ??
+              'Me', // اینجا جاییه که اسم کاربر رو توی صفحه نشون میدیم.
         },
         {
+          // این شناسه یه کاربر دیگشست که من سزجش کردم
+          // اینو برای چیه برای اینه که وقتی اسم یه کاربر دیگه رو سرچ کردیم اطلاعاتش رو به ریویم بفرستیم تا یه جت روم درست شه
           'externalUserId': contactExternalId,
           'displayName': contactDisplayName,
         },
       ],
-    );
-    return room;
-  }
-
-  // Find or create a group room
-  Future<Room> createGroupRoom({
-    required String groupName,
-    required List<Map<String, String>> participants,
-  }) async {
-    // add self
-    final allParticipants = [
-      {
-        'externalUserId': client.config.userId,
-        'displayName': client.config.userInfo?['displayName'] ?? 'Me',
-      },
-      ...participants
-    ];
-    final room = await client.findOrCreateRoom(
-      externalId: groupName.toLowerCase().replaceAll(' ', '-'),
-      type: RoomType.group,
-      metadata: {'name': groupName},
-      participants: allParticipants,
     );
     return room;
   }

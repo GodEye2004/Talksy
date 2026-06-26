@@ -34,7 +34,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       // Use username as the deterministic userId so users can find each other across devices
       final String generatedUuid = username.toLowerCase();
-      
+
       final chatService = context.read<ChatService>();
       await chatService.init(generatedUuid, username);
 
@@ -42,15 +42,17 @@ class _LoginScreenState extends State<LoginScreen> {
       final userBox = Hive.box('user_box');
       await userBox.put('uuid', generatedUuid);
       await userBox.put('username', username);
-      await userBox.put('password', password); // Optional, depending on if we need to auto-login to an external auth server later
+      await userBox.put('password', password);
+      print(userBox.toMap());
 
       if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => HomeScreen()),
-        );
+        Navigator.of(
+          context,
+        ).pushReplacement(MaterialPageRoute(builder: (_) => HomeScreen()));
       }
     } catch (e) {
       _showError('Connection failed: $e');
+      print('Error during login: $e');
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -60,7 +62,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Theme.of(context).colorScheme.error),
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ),
     );
   }
 
@@ -162,9 +167,6 @@ class _LoginButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
-      onPressed: onPressed,
-      child: const Text('Connect'),
-    );
+    return ElevatedButton(onPressed: onPressed, child: const Text('Connect'));
   }
 }

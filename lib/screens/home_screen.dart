@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:rivium_chat/rivium_chat.dart' hide ConnectionState;
 import 'package:rivium_chat_ui/rivium_chat_ui.dart';
+import '../models/contact.dart';
 import '../services/chat_service.dart';
 import 'chat_screen.dart';
 import 'login_screen.dart';
@@ -19,16 +20,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadRooms();
-
-    // Refresh rooms list when a new message arrives
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final chatService = context.read<ChatService>();
-      chatService.client.onMessage.listen((_) {
-        if (mounted) {
-          _loadRooms();
-        }
-      });
-    });
   }
 
   void _loadRooms() {
@@ -66,170 +57,174 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: chatService.isConnected
-          ? FutureBuilder<List<Room>>(
-              future: _roomsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error}'));
-                }
-
-                final rooms = snapshot.data ?? [];
-                if (rooms.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No chats yet. Tap the search icon to find someone!',
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: () async => _loadRooms(),
-                  child: ListView.builder(
-                    itemCount: rooms.length,
-                    itemBuilder: (ctx, index) {
-                      final room = rooms[index];
-                      // Find chat name
-                      String chatName = room.name ?? 'Chat';
-                      if (room.type == RoomType.direct) {
-                        final myId = chatService.client.config.userId;
-                        try {
-                          final other = room.participants.firstWhere(
-                            (p) => p.externalUserId != myId,
-                          );
-                          chatName = other.displayName ?? other.externalUserId;
-                        } catch (_) {}
-                      }
-
-                      return ChatRoomListTile(
-                        room: room,
-                        currentUserId: chatService.client.config.userId,
-                        // Unread count and last message would ideally come from the room model
-                        // if the SDK supports it. If not, they are optional.
-                        onTap: () {
-                          Navigator.of(context)
-                              .push(
-                                MaterialPageRoute(
-                                  builder: (_) => CustomChatScreen(
-                                    room: room,
-                                    chatName: chatName,
-                                  ),
-                                ),
-                              )
-                              .then((_) => _loadRooms()); // refresh on back
-                        },
-                      );
-                    },
-                  ),
-                );
-              },
-            )
-          : const Center(child: CircularProgressIndicator()),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showCreateGroupDialog,
-        child: const Icon(Icons.group_add),
-      ),
+      body: SizedBox(),
     );
   }
+
+  // ─── Search / New Chat ────────────────────────────────────────────────────
 
   void _showSearchUserDialog() {
-    final _usernameController = TextEditingController();
+    final _searchController = TextEditingController();
+    // Pre-load saved contacts
+    List<Contact> _results = Contact.loadAll();
+
     showDialog(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('New Chat'),
-          content: TextField(
-            controller: _usernameController,
-            decoration: const InputDecoration(hintText: 'Enter exact username'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final username = _usernameController.text.trim();
-                if (username.isNotEmpty) {
-                  final chatService = context.read<ChatService>();
-                  Navigator.pop(dialogContext);
-
-                  final contactExternalId = username.toLowerCase();
-                  final myId = chatService.client.config.userId;
-                  final roomExternalId = [myId, contactExternalId]..sort();
-
-                  final room = await chatService.getOrCreateRoom(
-                    contactExternalId: contactExternalId,
-                    contactDisplayName: username,
-                    roomExternalId: roomExternalId.join('-'),
-                  );
-
-                  if (mounted) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            CustomChatScreen(room: room, chatName: username),
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              title: const Text('New Chat'),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // ── Search field ──────────────────────────────
+                    TextField(
+                      controller: _searchController,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        hintText: 'Enter username',
+                        prefixIcon: Icon(Icons.search),
                       ),
-                    );
-                  }
-                }
-              },
-              child: const Text('Chat'),
-            ),
-          ],
+                      onChanged: (value) {
+                        // Show matching saved contacts as the user types
+                        setStateDialog(() {
+                          _results = value.trim().isEmpty
+                              ? Contact.loadAll()
+                              : Contact.search(value.trim());
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 8),
+
+                    // ── Saved contacts list ───────────────────────
+                    if (_results.isNotEmpty) ...[
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 8, bottom: 4),
+                          child: Text(
+                            'Saved contacts',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
+                      ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: _results.length,
+                          itemBuilder: (_, i) {
+                            final contact = _results[i];
+                            return ListTile(
+                              dense: true,
+                              leading: CircleAvatar(
+                                child: Text(
+                                  contact.name.isNotEmpty
+                                      ? contact.name[0].toUpperCase()
+                                      : '?',
+                                ),
+                              ),
+                              title: Text(contact.name),
+                              subtitle: Text('@${contact.id}'),
+                              onTap: () {
+                                Navigator.pop(dialogContext);
+                                _startChat(
+                                  contactExternalId: contact.id,
+                                  displayName: contact.name,
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    final username = _searchController.text.trim();
+                    if (username.isNotEmpty) {
+                      Navigator.pop(dialogContext);
+                      _startChat(
+                        contactExternalId: username.toLowerCase(),
+                        displayName: username,
+                      );
+                    }
+                  },
+                  child: const Text('Chat'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
   }
 
-  void _showCreateGroupDialog() {
-    final _groupNameController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Create Group'),
-          content: TextField(
-            controller: _groupNameController,
-            decoration: const InputDecoration(hintText: 'Group Name'),
+  /// Opens (or creates) a DM room and navigates to it.
+  /// Also saves the contact to Hive for future searches.
+  Future<void> _startChat({
+    required String contactExternalId,
+    required String displayName,
+  }) async {
+    final chatService = context.read<ChatService>();
+    final myId = chatService.client.config.userId;
+
+    // Prevent chatting with yourself
+    if (contactExternalId == myId) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("That's you! Enter someone else's username."),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final name = _groupNameController.text.trim();
-                if (name.isNotEmpty) {
-                  final chatService = context.read<ChatService>();
-                  Navigator.pop(dialogContext);
-                  final room = await chatService.createGroupRoom(
-                    groupName: name,
-                    participants: [
-                      {'externalUserId': 'user_alice', 'displayName': 'Alice'},
-                      {'externalUserId': 'user_bob', 'displayName': 'Bob'},
-                    ],
-                  );
-                  if (mounted) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            CustomChatScreen(room: room, chatName: name),
-                      ),
-                    );
-                  }
-                }
-              },
-              child: const Text('Create'),
-            ),
-          ],
         );
-      },
-    );
+      }
+      return;
+    }
+
+    // Deterministic room ID so both sides always resolve the same room
+    final parts = [myId, contactExternalId]..sort();
+    final roomExternalId = parts.join('-');
+
+    try {
+      final room = await chatService.getOrCreateRoom(
+        contactExternalId: contactExternalId,
+        contactDisplayName: displayName,
+        roomExternalId: roomExternalId,
+      );
+
+      // Save this contact to Hive so they appear in future searches
+      await Contact.save(Contact(id: contactExternalId, name: displayName));
+
+      if (mounted) {
+        Navigator.of(context)
+            .push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    CustomChatScreen(room: room, chatName: displayName),
+              ),
+            )
+            .then((_) => _loadRooms());
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open chat: $e')));
+      }
+    }
   }
 }

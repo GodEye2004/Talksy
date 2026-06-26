@@ -2,22 +2,33 @@
 
 A new Flutter project.
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
 
 
 # Auth Flow
 - give user name and password
 - generate a unique id and pass to rivium-chat.
 - save user in shared-prefense.
+
+# chat flow
+- user come
+- searche user in search bar
+- find it with user name
+- we creat a chatroom , with findorcreat() method
+- use chatScreen for use chat bubble , real time issue , seen un seen , pin , re act on message.
+- done we have a real time chat screeen no backed no problem.
+
+
+# Feature
+- Authentication
+- User Profile
+- Direct Message
+- Group Chat
+- Send Image
+- Send File
+- Reply
+- Edit
+- Delete
+- Read Receipt
+- Typing Indicator
+- Online Status
+- Search

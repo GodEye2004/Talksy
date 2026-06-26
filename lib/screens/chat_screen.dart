@@ -6,25 +6,26 @@ class CustomChatScreen extends StatelessWidget {
   final Room room;
   final String chatName;
 
-  const CustomChatScreen({
-    Key? key,
-    required this.room,
-    required this.chatName,
-  }) : super(key: key);
+  const CustomChatScreen({Key? key, required this.room, required this.chatName})
+    : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     String currentUserId = '';
     try {
       final client = RiviumChatScope.of(context);
+      print(client);
       currentUserId = client.config.userId;
     } catch (e) {
       // fallback
     }
-    
-    return ChatScreen(
-      roomId: room.id,
-      currentUserId: currentUserId,
+
+    return Scaffold(
+      appBar: AppBar(title: Text(chatName)),
+      body: ChatScreen(roomId: room.id, currentUserId: currentUserId),
     );
   }
 }
+
+
+// ChatScreen(roomId: room.id, currentUserId: currentUserId),
