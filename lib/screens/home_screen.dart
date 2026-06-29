@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:hive_flutter/hive_flutter.dart';
-import 'package:rivium_chat/rivium_chat.dart' hide ConnectionState;
-import 'package:rivium_chat_ui/rivium_chat_ui.dart';
-import '../models/contact.dart';
-import '../services/chat_service.dart';
-import 'chat_screen.dart';
-import 'login_screen.dart';
+import 'package:rivium_chat/rivium_chat.dart';
+import 'package:talksy/models/contact.dart';
+import 'package:talksy/screens/chat_screen.dart';
+import 'package:talksy/screens/rooms/rooms.dart';
+import 'package:talksy/screens/users/users.dart';
+import 'package:talksy/services/chat_service.dart';
+import 'package:rivium_push/rivium_push.dart';
+import 'package:talksy/widgets/navigation_btn.dart';
 
 class HomeScreen extends StatefulWidget {
   @override
@@ -15,11 +16,34 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Room>> _roomsFuture;
+  // late Future<List<Contact>> _usersFuture;
+  Contact? currentUser;
+  int _currentNavIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _loadRooms();
+    _setupPushNotifications();
+  }
+
+  void _setupPushNotifications() {
+    RiviumPush.onMessage((message) {
+      print('Title: ${message.title}');
+      print('Body: ${message.body}');
+    });
+
+    RiviumPush.onConnectionState((connected) {
+      print(connected ? 'Rivium Push Connected' : 'Rivium Push Disconnected');
+    });
+
+    // 3. Safely check for BOTH null and empty strings
+    final String pushId =
+        (currentUser?.id != null && currentUser!.id.isNotEmpty)
+        ? currentUser!.id
+        : 'anonymous_user';
+
+    RiviumPush.register(userId: pushId);
   }
 
   void _loadRooms() {
@@ -29,39 +53,61 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // Tab pages — swap these for your real screens
+  static const _pages = [Rooms(), _ContactsTab(), _CallsTab(), _SettingsTab()];
+
+  static const _titles = ['Chats', 'Contacts', 'Calls', 'Settings'];
+
   @override
   Widget build(BuildContext context) {
-    final chatService = context.watch<ChatService>();
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chats'),
+        elevation: 0,
+        leading: Padding(
+          padding: const EdgeInsets.all(10.0),
+          child: Image.asset(
+            'assets/logo.png',
+            width: 28,
+            height: 28,
+            // Fallback if asset missing during development:
+            errorBuilder: (_, __, ___) =>
+                const Icon(Icons.send, color: Colors.white, size: 22),
+          ),
+        ),
+        title: Text(
+          _titles[_currentNavIndex],
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: _showSearchUserDialog,
           ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              chatService.disconnect();
-              final userBox = Hive.box('user_box');
-              await userBox.clear();
-              if (mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => LoginScreen()),
-                  (route) => false,
-                );
-              }
-            },
-          ),
+          if (_currentNavIndex == 0)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () {}, // compose new chat
+            ),
         ],
       ),
-      body: SizedBox(),
+      body: IndexedStack(index: _currentNavIndex, children: _pages),
+      bottomNavigationBar: TelegramNavBar(
+        currentIndex: _currentNavIndex,
+        onTap: (i) => setState(() => _currentNavIndex = i),
+      ),
+      floatingActionButton: _currentNavIndex == 0
+          ? FloatingActionButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const Users()),
+                );
+              }, // compose new chat
+              child: const Icon(Icons.person_add_alt_1_outlined),
+            )
+          : null,
     );
   }
-
-  // ─── Search / New Chat ────────────────────────────────────────────────────
 
   void _showSearchUserDialog() {
     final _searchController = TextEditingController();
@@ -227,4 +273,28 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
   }
+}
+
+class _ContactsTab extends StatelessWidget {
+  const _ContactsTab();
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: Text('Contacts', style: TextStyle(color: Colors.grey)),
+  );
+}
+
+class _CallsTab extends StatelessWidget {
+  const _CallsTab();
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: Text('Calls', style: TextStyle(color: Colors.grey)),
+  );
+}
+
+class _SettingsTab extends StatelessWidget {
+  const _SettingsTab();
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: Text('Settings', style: TextStyle(color: Colors.grey)),
+  );
 }

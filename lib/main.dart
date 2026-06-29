@@ -4,14 +4,28 @@ import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:rivium_chat_ui/rivium_chat_ui.dart';
 import 'services/chat_service.dart';
-import 'screens/login_screen.dart';
+import 'screens/auth/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'theme/app_theme.dart';
+import 'package:rivium_push/rivium_push.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env");
+  final riviumKey = dotenv.env['RIVIUM_API_KEY'];
 
+  // Correctly passing the config object
+  await RiviumPush.init(
+    RiviumPushConfig(
+      apiKey: riviumKey.toString(),
+      showServiceNotification: true,
+      showNotificationInForeground: true,
+      notificationIcon: 'ic_notification',
+      usePushKit: false,
+      autoConnect: true,
+    ),
+  );
+  await RiviumPush.register();
   // Initialize Hive
   await Hive.initFlutter();
   final userBox = await Hive.openBox('user_box');

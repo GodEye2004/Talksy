@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
-import '../services/chat_service.dart';
-import 'home_screen.dart';
+import '../../services/chat_service.dart';
+import '../home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   @override
