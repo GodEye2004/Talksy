@@ -1,0 +1,10 @@
+name: helper
+
+description: Shared helper package for Talksy
+
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.12.2 

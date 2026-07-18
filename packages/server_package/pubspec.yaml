@@ -1,0 +1,5 @@
+name: server_package
+publish_to: none
+environment:
+  sdk: ^3.12.0
+resolution: workspace
