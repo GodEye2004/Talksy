@@ -1,7 +1,7 @@
 Flutter social app for gen z , community
 
 tech stack
- - dart Frog for start and deploy Mvp , use in back
+ - node.js for start and deploy Mvp , use in back
  - Flutter for Front both android and web.
  - postgrs for datatbase
  - use rivium For chat service and notification ervice 
